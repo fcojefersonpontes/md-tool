@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { getPreviewConfig } from '../config';
 import { escapeHtml } from '../core/html';
 import { linkTarget } from '../core/linkTarget';
+import { buildPreviewCsp } from '../core/previewCsp';
 import type { MarkdownEngine } from '../core/MarkdownEngine';
 import { toggleTaskLine } from '../core/taskList';
 import { hasScheme, resolveDocumentPath, resolveStylesheet, safeDecode, splitHref } from '../paths';
@@ -106,13 +107,7 @@ export class PreviewPanel implements vscode.Disposable {
     const nonce = createNonce();
     const asset = (...segments: string[]) =>
       webview.asWebviewUri(vscode.Uri.joinPath(this.host.extensionUri, ...segments)).toString();
-    const csp = [
-      "default-src 'none'",
-      `img-src ${webview.cspSource} https: data:`,
-      `style-src ${webview.cspSource} 'unsafe-inline'`,
-      `font-src ${webview.cspSource}`,
-      `script-src 'nonce-${nonce}'`,
-    ].join('; ');
+    const csp = buildPreviewCsp(webview.cspSource, nonce, vscode.workspace.isTrusted);
     const userStyles = customCss
       .map(
         (uri) =>

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.9
+
+- Security, preview: remote (`https:`) images are loaded only when the workspace is trusted, so
+  opening the preview of an untrusted document no longer reveals the reader's IP and the time to
+  the servers those images name. Inline and local images still show.
+- Security, export: a remote image in a document can no longer be used to reach the loopback
+  interface, the cloud metadata address or a machine on the private network; the exporter
+  resolves the host first and fetches only public addresses, checks each redirect the same way,
+  requires an image content type, and stops reading a response once it passes the size limit.
+
 ## 0.3.8
 
 - Security, PDF: pictures that an SVG links to are no longer read from disk or the network;
