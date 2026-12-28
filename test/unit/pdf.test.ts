@@ -1,12 +1,19 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FontIndex, resolveFonts, type ResolvedFonts } from '../../src/core/fonts/fontIndex';
 import type { FontFace } from '../../src/core/fonts/sfnt';
 import { renderMath } from '../../src/core/graphics/math';
-import { identifyPicture } from '../../src/core/graphics/pictures';
-import { bitmapSvg, initRaster, svgSize, svgToPng } from '../../src/core/graphics/raster';
+import { identifyPicture, withinPixelLimit } from '../../src/core/graphics/pictures';
+import {
+  bitmapSvg,
+  initRaster,
+  MAX_PIXELS,
+  svgSize,
+  svgToPng,
+} from '../../src/core/graphics/raster';
 import { MarkdownEngine } from '../../src/core/MarkdownEngine';
 import { layoutLines, type Measurer, type TextStyle } from '../../src/core/pdf/layout';
 import { previewFontSize } from '../../src/core/exportOptions';
@@ -191,6 +198,20 @@ describe('identifyPicture', () => {
   });
 });
 
+describe('withinPixelLimit', () => {
+  const data = new Uint8Array();
+  it('rejects raster pictures over the pixel limit', () => {
+    expect(withinPixelLimit({ kind: 'png', data, width: 6000, height: 6000 })).toBe(false);
+    expect(withinPixelLimit({ kind: 'jpeg', data, width: 4000, height: 3000 })).toBe(true);
+    const gif = { kind: 'bitmap' as const, mime: 'image/gif', data, width: 8000, height: 8000 };
+    expect(withinPixelLimit(gif)).toBe(false);
+  });
+
+  it('keeps SVG, which is limited only once rasterized', () => {
+    expect(withinPixelLimit({ kind: 'svg', svg: '', width: 1e6, height: 1e6 })).toBe(true);
+  });
+});
+
 describe('svgSize', () => {
   it('reads attributes, then the viewBox, then falls back to 300×150', () => {
     expect(svgSize('<svg width="10pt" height="3mm">')).toEqual({
@@ -242,11 +263,42 @@ describe('svgToPng', () => {
     expect([converted.width, converted.height]).toEqual([2, 1]);
   });
 
+  it('rejects an SVG whose <use> references expand without bound', () => {
+    let svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+      'width="10" height="10"><defs><rect id="u0" width="1" height="1"/>';
+    for (let i = 1; i <= 8; i++) {
+      svg += `<g id="u${i}">${`<use xlink:href="#u${i - 1}"/>`.repeat(10)}</g>`;
+    }
+    svg += '</defs><use xlink:href="#u8"/></svg>';
+    expect(() => svgToPng(svg, { width: 10 })).toThrow();
+  });
+
   it('scales SVGs that have no viewBox', () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"><rect width="10" height="5"/></svg>';
     const png = readImage(svgToPng(svg, { width: 40 }))!;
     expect([png.width, png.height]).toEqual([40, 20]);
+  });
+
+  it('refuses tiny files that declare a huge size, without decoding them', () => {
+    const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+    gif.writeUInt16LE(8000, 6);
+    gif.writeUInt16LE(8000, 8);
+    const bomb = bitmapSvg('image/gif', gif, 8000, 8000);
+    expect(() => svgToPng(bomb, { width: 100 })).toThrow('too large');
+    // Also inside an SVG within the SVG.
+    const nested = bitmapSvg('image/svg+xml', Buffer.from(bomb), 10, 10);
+    expect(() => svgToPng(nested, { width: 10 })).toThrow('too large');
+  });
+
+  it('draws oversized SVGs smaller, keeping their proportions', () => {
+    const svg = (width: number, height: number) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`;
+    const png = readImage(svgToPng(svg(200_000, 100_000), { width: 400_000 }))!;
+    expect(png.width * png.height).toBeLessThanOrEqual(MAX_PIXELS * 1.01);
+    expect(png.width / png.height).toBeCloseTo(2, 1);
+    expect(() => svgToPng(svg(1, 100_000_000), { width: 1 })).toThrow('too large');
   });
 });
 
@@ -378,6 +430,33 @@ describe('renderPdf', () => {
     expect(warnings).toEqual([]);
     expect(pdf).toContain('/Subtype /Image');
     expect(pdf).toContain('(https://example.com)');
+  });
+
+  it('never opens files named by an SVG, but keeps pictures embedded in it', async () => {
+    const banner = path.join(root, 'test/fixtures/assets/banner.png');
+    const draw = (href: string) =>
+      render('![x](x.svg)', {
+        loadImage: () => ({
+          kind: 'svg',
+          svg:
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+            `width="100" height="40"><image width="100" height="40" xlink:href="${href}"/></svg>`,
+          width: 100,
+          height: 40,
+        }),
+      });
+
+    for (const href of [banner, banner.replace(/\\/g, '/'), pathToFileURL(banner).href]) {
+      const { pdf, warnings } = await draw(href);
+      expect(pdf).not.toContain('/Subtype /Image');
+      expect(warnings).toEqual(['image']);
+    }
+
+    const embedded = await draw(
+      `data:image/png;base64,${fs.readFileSync(banner).toString('base64')}`,
+    );
+    expect(embedded.pdf).toContain('/Subtype /Image');
+    expect(embedded.warnings).toEqual([]);
   });
 
   it('renders the kitchen sink with the machine fonts', async () => {

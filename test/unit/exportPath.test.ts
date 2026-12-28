@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveExportPath } from '../../src/core/exportPath';
+import { isInside, resolveExportPath } from '../../src/core/exportPath';
 
 const source = path.resolve('/docs/notes/readme.md');
 
@@ -29,6 +29,28 @@ describe('resolveExportPath', () => {
 
   it('only strips the last extension', () => {
     expect(resolveExportPath(path.resolve('/a/v1.2.md'), 'pdf')).toBe(path.resolve('/a/v1.2.pdf'));
+  });
+});
+
+describe('isInside', () => {
+  const folders = [path.resolve('/docs/notes'), path.resolve('/work')];
+
+  it('accepts files in the folders and below', () => {
+    expect(isInside(path.resolve('/docs/notes/a.pdf'), folders)).toBe(true);
+    expect(isInside(path.resolve('/work/out/deep/a.pdf'), folders)).toBe(true);
+    expect(isInside(path.resolve('/work/..out/a.pdf'), folders)).toBe(true);
+  });
+
+  it('rejects parents, siblings with the same prefix and other places', () => {
+    expect(isInside(path.resolve('/docs/a.pdf'), folders)).toBe(false);
+    expect(isInside(path.resolve('/docs/notes-2/a.pdf'), folders)).toBe(false);
+    expect(isInside(path.resolve('/a.pdf'), folders)).toBe(false);
+    expect(isInside(resolveExportPath(source, 'pdf', '../../x'), folders)).toBe(false);
+  });
+
+  it.runIf(process.platform === 'win32')('rejects other drives and network shares', () => {
+    expect(isInside('Z:\\docs\\notes\\a.pdf', folders)).toBe(false);
+    expect(isInside('\\\\server\\share\\a.pdf', folders)).toBe(false);
   });
 });
 

@@ -1,7 +1,8 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { getExportConfig } from '../config';
-import { type ExportFormat, resolveExportPath } from '../core/exportPath';
+import { type ExportFormat, isInside, resolveExportPath } from '../core/exportPath';
 import type { ExportWarning } from '../core/exportAssets';
 import type { EngineProvider } from '../engineProvider';
 import { VIEWER_TYPES } from '../viewer/DocumentViewer';
@@ -23,6 +24,14 @@ export class ExportService {
     const document = await vscode.workspace.openTextDocument(source);
     const target = await this.chooseTarget(document, format);
     if (!target) return undefined;
+
+    // Never follow a symlink at the destination: a planted link must not redirect the
+    // export onto another file. Writing then lands on a real file at the chosen path.
+    try {
+      if (fs.lstatSync(target.fsPath).isSymbolicLink()) fs.rmSync(target.fsPath);
+    } catch {
+      // Nothing there, or it cannot be inspected: the write handles it.
+    }
 
     const name = path.basename(target.fsPath);
     const controller = new AbortController();
@@ -82,9 +91,39 @@ export class ExportService {
         filters: { [format.toUpperCase()]: [format] },
       });
     }
+    // A repository's settings must not write elsewhere without the user knowing. Real
+    // paths are compared, so a junction inside the workspace cannot point outside it.
+    const expected = [
+      path.dirname(document.uri.fsPath),
+      ...(vscode.workspace.workspaceFolders ?? []).map(({ uri }) => uri.fsPath),
+    ].map(realPath);
+    const candidate = path.join(realPath(path.dirname(defaultPath)), path.basename(defaultPath));
+    if (
+      config.outputDirFromWorkspace &&
+      !isInside(candidate, expected) &&
+      !(await this.confirmOutside(defaultPath))
+    ) {
+      return undefined;
+    }
     const target = vscode.Uri.file(defaultPath);
     await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(target, '..'));
     return target;
+  }
+
+  private async confirmOutside(file: string): Promise<boolean> {
+    const accept = vscode.l10n.t('Export');
+    const choice = await vscode.window.showWarningMessage(
+      vscode.l10n.t('Export outside the workspace?'),
+      {
+        modal: true,
+        detail: vscode.l10n.t(
+          'The settings of this workspace save the file to {0}. A file with that name is replaced.',
+          file,
+        ),
+      },
+      accept,
+    );
+    return choice === accept;
   }
 
   private async notifyDone(
@@ -119,6 +158,15 @@ export class ExportService {
       details,
     );
     if (choice === details) this.log.show();
+  }
+}
+
+/** Resolves symlinks and junctions; returns the path unchanged when it does not exist. */
+function realPath(p: string): string {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    return p;
   }
 }
 

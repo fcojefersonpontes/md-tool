@@ -10,6 +10,19 @@ describe('MarkdownEngine', () => {
     engine = await MarkdownEngine.create(defaults);
   });
 
+  it('parses many unterminated comments in linear time', () => {
+    const start = Date.now();
+    engine.render('<!--\n'.repeat(20000));
+    expect(Date.now() - start).toBeLessThan(4000);
+  });
+
+  it('parses many task-list items in linear time', () => {
+    const start = Date.now();
+    const { html } = engine.render('- [ ] a\n'.repeat(20000));
+    expect(html).toContain('contains-task-list');
+    expect(Date.now() - start).toBeLessThan(4000);
+  });
+
   it('adds zero-based data-line to block elements', () => {
     const { html } = engine.render('# Title\n\nParagraph\n\n- a\n- b\n');
     expect(html).toContain('<h1 id="title" data-line="0">');

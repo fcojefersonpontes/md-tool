@@ -1,5 +1,5 @@
 import type * as vscode from 'vscode';
-import { identifyPicture, type Picture } from '../core/graphics/pictures';
+import { identifyPicture, type Picture, withinPixelLimit } from '../core/graphics/pictures';
 import type * as ExporterModule from './engine';
 import { loadImageData } from './resources';
 
@@ -15,7 +15,8 @@ export async function loadPictures(
     [...sources].map(async (src) => {
       const data = await loadImageData(document, src, signal);
       const picture = data && identifyPicture(data, exporter.svgSize);
-      if (picture) pictures.set(src, picture);
+      // Oversized pictures are dropped, so the exporters fall back to the alt text.
+      if (picture && withinPixelLimit(picture)) pictures.set(src, picture);
     }),
   );
   return pictures;

@@ -2,7 +2,7 @@
   "name": "md-tool",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "publisher": "JefersonPontes",
   "author": "Jeferson Pontes",
   "license": "MIT",
@@ -50,7 +50,8 @@
       "description": "%capabilities.untrustedWorkspaces%",
       "restrictedConfigurations": [
         "mdTool.markdown.allowHtml",
-        "mdTool.preview.customCss"
+        "mdTool.preview.customCss",
+        "mdTool.export.outputDir"
       ]
     }
   },
@@ -564,7 +565,7 @@
     "markdown-it-footnote": "^4.0.0",
     "markdown-it-front-matter": "^0.2.4",
     "mathjax-full": "^3.2.2",
-    "mermaid": "^12.2.0",
+    "mermaid": "^12.4.1",
     "pdfjs-dist": "6.4.299",
     "pdfkit": "^0.20.2",
     "shiki": "^4.5.0",

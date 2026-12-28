@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { getPreviewConfig } from '../config';
 import { escapeHtml } from '../core/html';
+import { linkTarget } from '../core/linkTarget';
 import type { MarkdownEngine } from '../core/MarkdownEngine';
 import { toggleTaskLine } from '../core/taskList';
 import { hasScheme, resolveDocumentPath, resolveStylesheet, safeDecode, splitHref } from '../paths';
@@ -187,13 +188,15 @@ export class PreviewPanel implements vscode.Disposable {
   }
 
   private async openLink(href: string): Promise<void> {
-    if (hasScheme(href)) {
-      const target = vscode.Uri.parse(href);
-      if (['http', 'https', 'mailto'].includes(target.scheme)) {
-        await vscode.env.openExternal(target);
-      } else if (target.scheme === 'file') {
-        await vscode.commands.executeCommand('vscode.open', target, this.sourceColumn());
-      }
+    const link = linkTarget(href);
+    if (link.kind === 'blocked') return;
+    if (link.kind === 'external') {
+      await vscode.env.openExternal(vscode.Uri.parse(link.url, true));
+      return;
+    }
+    if (link.kind === 'file') {
+      const file = vscode.Uri.parse(link.url, true);
+      await vscode.commands.executeCommand('vscode.open', file, this.sourceColumn());
       return;
     }
 

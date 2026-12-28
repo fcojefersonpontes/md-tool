@@ -717,6 +717,12 @@ class PdfWriter {
         height,
         preserveAspectRatio: kind === 'math' ? 'none' : 'xMidYMid meet',
         fontCallback: (family, bold, italic) => this.fonts.svgFont(family, bold, italic),
+        // Only pictures inside the SVG itself: pdfkit would open anything else as a file path.
+        imageCallback: (link) => {
+          if (/^data:image\/(png|jpe?g);base64,/i.test(link)) return link;
+          this.warnings.add(kind);
+          return '';
+        },
       });
     } catch {
       this.warnings.add(kind);

@@ -1,7 +1,7 @@
 {
   "displayName": "MD tool",
   "description": "Preview, edit and export Markdown to PDF and RTF.",
-  "capabilities.untrustedWorkspaces": "Raw HTML and custom stylesheets are disabled in untrusted workspaces.",
+  "capabilities.untrustedWorkspaces": "Raw HTML, custom stylesheets and the workspace's export folder are disabled in untrusted workspaces.",
   "command.openPreview": "Open Preview",
   "command.openPreviewToSide": "Open Preview to the Side",
   "command.showSource": "Show Markdown Source",

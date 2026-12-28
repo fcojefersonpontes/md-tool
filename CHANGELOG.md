@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.8
+
+- Security, PDF: pictures that an SVG links to are no longer read from disk or the network;
+  only those embedded in the SVG are drawn.
+- Security, RTF viewer: a malformed file could freeze VS Code's extensions.
+- Security, export: pictures over 16 megapixels are replaced by their alt text, in every format,
+  and very large SVGs are drawn at a lower resolution, instead of freezing the export; an SVG
+  that links to itself through nested `<use>` can no longer exhaust memory during PDF export.
+- Security, RTF viewer: a picture that declares far more pixels than it has data is shown as a
+  placeholder instead of being decoded, which could otherwise exhaust the viewer's memory.
+- Security, preview: Markdown with very many HTML comments or task-list items no longer freezes
+  the editor.
+- Security, export: the output folder is resolved through symlinks, so a workspace link cannot
+  redirect the file outside the workspace or overwrite a linked file.
+- Security, export: `mdTool.export.outputDir` from a workspace is ignored while the workspace is
+  untrusted, and needs confirmation when it points outside the workspace.
+- Security, preview: links such as `//host/page` open in the browser, and links to files on
+  network servers are not opened.
+- Updated dependencies with known vulnerabilities, and Mermaid to 12.4.
+
 ## 0.3.7
 
 - Tables: short cells also stay on one line when another column has a word too long to fit

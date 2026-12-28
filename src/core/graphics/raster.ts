@@ -1,4 +1,7 @@
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import { identifyPicture, MAX_PIXELS } from './pictures';
+
+export { MAX_PIXELS };
 
 let ready: Promise<void> | undefined;
 
@@ -16,16 +19,21 @@ export interface RasterOptions {
   defaultFontFamily?: string;
 }
 
-/** Draws an SVG into a PNG. `initRaster` must have completed. */
+/**
+ * Draws an SVG into a PNG, smaller than asked when over `MAX_PIXELS`. Throws when a
+ * bitmap in it is over that limit. `initRaster` must have completed.
+ */
 export function svgToPng(svg: string, options: RasterOptions): Uint8Array {
+  checkEmbedded(svg);
   // Pixel size plus a viewBox, so units like ex or % cannot confuse the scaling.
   const natural = svgSize(svg);
   let normalized = svg;
   if (!/<svg\b[^>]*\sviewBox=/i.test(svg)) {
     normalized = svg.replace(/<svg\b/i, `<svg viewBox="0 0 ${natural.width} ${natural.height}"`);
   }
+  const width = limitedWidth(options.width, natural.height / natural.width);
   const resvg = new Resvg(sized(normalized, natural.width, natural.height), {
-    fitTo: { mode: 'width', value: Math.max(1, Math.round(options.width)) },
+    fitTo: { mode: 'width', value: width },
     font: {
       fontBuffers: options.fonts ?? [],
       defaultFontFamily: options.defaultFontFamily ?? '',
@@ -41,6 +49,25 @@ export function svgToPng(svg: string, options: RasterOptions): Uint8Array {
     }
   } finally {
     resvg.free();
+  }
+}
+
+/** `width` in whole pixels, reduced so that the drawing stays within `MAX_PIXELS`. */
+function limitedWidth(width: number, aspect: number): number {
+  const limited = Math.max(1, Math.round(Math.min(width, Math.sqrt(MAX_PIXELS / aspect))));
+  // Very tall pictures are over the limit even one pixel wide.
+  if (!(limited * limited * aspect <= MAX_PIXELS * 1.01)) throw new Error('Picture too large');
+  return limited;
+}
+
+/** Throws when a picture embedded in `svg` declares more than `MAX_PIXELS`. */
+function checkEmbedded(svg: string): void {
+  for (const [, base64] of svg.matchAll(/data:image\/[\w.+-]+;base64,([\w+/=\s]*)/gi)) {
+    const picture = identifyPicture(Buffer.from(base64, 'base64'), svgSize);
+    if (picture?.kind === 'svg') checkEmbedded(picture.svg);
+    else if (picture && picture.width * picture.height > MAX_PIXELS) {
+      throw new Error('Picture too large');
+    }
   }
 }
 

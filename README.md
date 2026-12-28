@@ -177,7 +177,7 @@ folder next to the document:
 
 - The preview runs with a strict Content Security Policy, and any HTML is sanitized.
 - In [untrusted workspaces](https://code.visualstudio.com/docs/editor/workspace-trust), raw
-  HTML and custom stylesheets are disabled.
+  HTML, custom stylesheets and the export folder set by the workspace are disabled.
 - MD tool collects **no telemetry**. The only network requests are for remote images a document
   uses, in the preview and when exporting.
 - Exporting runs no external program.

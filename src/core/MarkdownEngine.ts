@@ -170,7 +170,9 @@ function commentBlockRule(
   if (!state.src.startsWith('<!--', start)) return false;
 
   let line = startLine;
-  for (; line < endLine; line++) {
+  // Bound the scan: an unterminated comment must not make this quadratic over the file.
+  const stop = Math.min(endLine, startLine + 1024);
+  for (; line < stop; line++) {
     const from = line === startLine ? start + 4 : state.bMarks[line] + state.tShift[line];
     const close = state.src.slice(from, state.eMarks[line]).indexOf('-->');
     if (close !== -1) {
@@ -179,7 +181,7 @@ function commentBlockRule(
       break;
     }
   }
-  if (line === endLine) return false;
+  if (line === stop) return false;
   if (silent) return true;
 
   const token = state.push('html_comment', '', 0);
@@ -230,37 +232,34 @@ const TASK_MARKER = /^\[([ xX])\](?=\s|$)\s?/;
 /** Turns `- [ ] item` / `- [x] item` list items into checkboxes (GFM task lists). */
 function taskListRule(state: StateCore): void {
   const tokens = state.tokens;
-  for (let i = 2; i < tokens.length; i++) {
-    const inline = tokens[i];
-    const listItem = tokens[i - 2];
-    if (
-      inline.type !== 'inline' ||
-      tokens[i - 1].type !== 'paragraph_open' ||
-      listItem.type !== 'list_item_open'
-    ) {
+  // Lists open at the current point, innermost last: a task item's own list is the top one.
+  const lists: Token[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === 'bullet_list_open' || token.type === 'ordered_list_open') {
+      lists.push(token);
       continue;
     }
-    const first = inline.children?.[0];
+    if (token.type === 'bullet_list_close' || token.type === 'ordered_list_close') {
+      lists.pop();
+      continue;
+    }
+    if (token.type !== 'inline') continue;
+    const listItem = tokens[i - 2];
+    if (tokens[i - 1]?.type !== 'paragraph_open' || listItem?.type !== 'list_item_open') continue;
+    const first = token.children?.[0];
     const match = first?.type === 'text' ? TASK_MARKER.exec(first.content) : null;
     if (!first || !match) continue;
 
     first.content = first.content.slice(match[0].length);
     const checkbox = new state.Token('task_checkbox', 'input', 0);
     checkbox.meta = { checked: match[1] !== ' ', line: listItem.map?.[0] ?? 0 };
-    inline.children!.unshift(checkbox);
+    token.children!.unshift(checkbox);
 
     listItem.attrJoin('class', 'task-list-item');
-    for (let j = i - 3; j >= 0; j--) {
-      const list = tokens[j];
-      if (
-        list.level === listItem.level - 1 &&
-        (list.type === 'bullet_list_open' || list.type === 'ordered_list_open')
-      ) {
-        if (!list.attrGet('class')?.includes('contains-task-list')) {
-          list.attrJoin('class', 'contains-task-list');
-        }
-        break;
-      }
+    const list = lists[lists.length - 1];
+    if (list && !list.attrGet('class')?.includes('contains-task-list')) {
+      list.attrJoin('class', 'contains-task-list');
     }
   }
 }

@@ -1,6 +1,12 @@
 import { readImage } from '../rtf/images';
 
 /**
+ * Most pixels a raster picture may have. A file of a few bytes can declare any size, and
+ * decoding or drawing it can exhaust the extension host's memory.
+ */
+export const MAX_PIXELS = 16_000_000;
+
+/**
  * An image from a document, identified by its content. Sizes are in pixels.
  * - `png` / `jpeg`: embedded as is by both exporters;
  * - `svg`: drawn as vectors in PDF, rasterized for RTF;
@@ -10,6 +16,11 @@ export type Picture =
   | { kind: 'png' | 'jpeg'; data: Uint8Array; width: number; height: number }
   | { kind: 'svg'; svg: string; width: number; height: number }
   | { kind: 'bitmap'; mime: string; data: Uint8Array; width: number; height: number };
+
+/** False for a raster picture too large to embed or draw. SVG is limited when rasterized. */
+export function withinPixelLimit(picture: Picture): boolean {
+  return picture.kind === 'svg' || picture.width * picture.height <= MAX_PIXELS;
+}
 
 /** Recognizes PNG, JPEG, GIF, WebP, BMP and SVG; `undefined` for anything else. */
 export function identifyPicture(

@@ -178,7 +178,7 @@ pasta `assets/` ao lado do documento:
 
 - O preview roda com uma Content Security Policy restrita, e todo HTML é sanitizado.
 - Em [workspaces não confiáveis](https://code.visualstudio.com/docs/editor/workspace-trust),
-  HTML bruto e folhas de estilo próprias ficam desativados.
+  HTML bruto, folhas de estilo próprias e a pasta de exportação do workspace ficam desativados.
 - O MD tool **não coleta telemetria**. As únicas requisições de rede são as das imagens remotas
   que um documento usa, no preview e na exportação.
 - A exportação não executa nenhum programa externo.

@@ -110,6 +110,15 @@ describe('rtfToHtml', () => {
     expect(out.match(/\[image\]/g)).toHaveLength(1); // the EMF; the WMF fallback is skipped
   });
 
+  it('does not embed a picture that declares more pixels than the limit', () => {
+    // A valid PNG header (8000x8000 = 64 megapixels) in a few bytes: the browser in the
+    // viewer would allocate gigabytes decoding it, so it is shown as a placeholder instead.
+    const header = '89504e470d0a1a0a0000000d4948445200001f4000001f400806000000';
+    const out = html(doc(`\\pard {\\pict\\pngblip\\picw8000\\pich8000 ${header}}\\par`));
+    expect(out).not.toContain('<img');
+    expect(out).toContain('[image]');
+  });
+
   it('skips non-content destinations and Word list markers keep the paragraph format', () => {
     const rtf = doc(
       '{\\info{\\title Hidden}{\\author Me}}{\\header Head}{\\*\\generator X;}' +
@@ -169,5 +178,22 @@ describe('rtfToHtml', () => {
     expect(() => rtfToHtml(Buffer.from('{\\rtf1 {\\b unclosed \\par'))).not.toThrow();
     expect(() => rtfToHtml(Buffer.from('}}} \\ {\\*'))).not.toThrow();
     expect(text('{\\rtf1 {\\b unclosed \\par')).toBe('unclosed');
+  });
+
+  it('ignores control words named like built-in object members', () => {
+    expect(text('{\\rtf1 a\\constructor b\\toString c}')).toBe('abc');
+    const font = '{\\rtf1{\\fonttbl{\\f0\\constructor Arial;}}\\pard\\f0 x\\par}';
+    expect(html(font)).toContain("font-family:'Arial', sans-serif");
+  });
+
+  it('does not go back on a negative \\bin length', () => {
+    // -7 is the length of "\\bin-7 " itself: this used to loop forever.
+    expect(text('{\\rtf1 a\\bin-7 b}')).toBe('ab');
+    expect(text('{\\rtf1 a\\bin3 xyzb}')).toBe('ab');
+  });
+
+  it('reads a table with very many rows without overflowing the stack', () => {
+    const rows = '\\trowd\\cellx100\\intbl a\\cell\\row '.repeat(70000);
+    expect(() => rtfToHtml(Buffer.from(`{\\rtf1 ${rows}}`))).not.toThrow();
   });
 });

@@ -1,3 +1,4 @@
+import { MAX_PIXELS } from '../graphics/pictures';
 import { escapeHtml } from '../html';
 import { readImage } from './images';
 
@@ -387,7 +388,8 @@ class RtfReader {
       if (data[this.pos] === 0x20) this.pos++; // the delimiting space
       const param = digits && digits !== '-' ? Number(digits) : undefined;
       if (name === 'bin') {
-        const length = param ?? 0;
+        // Never negative: going back would read the same bytes forever.
+        const length = Math.max(0, param ?? 0);
         const binary = data.subarray(this.pos, this.pos + length);
         this.pos += length;
         if (this.group.dest === 'pict' && this.pict) this.pict.binary = binary;
@@ -625,7 +627,7 @@ class RtfReader {
     }
     const font = this.fontId === undefined ? undefined : this.fonts.get(this.fontId);
     if (!font) return;
-    if (name in GENERIC) font.generic = GENERIC[name];
+    if (Object.hasOwn(GENERIC, name)) font.generic = GENERIC[name];
     else if (name === 'fcharset' && param !== undefined) {
       font.encoding = param === 2 ? SYMBOL_ENCODING : CHARSETS[param];
     }
@@ -730,7 +732,7 @@ class RtfReader {
         if (this.group.dest === 'text') this.sink.inlines.push({ type: 'break' });
         return true;
     }
-    if (name in SYMBOLS) {
+    if (Object.hasOwn(SYMBOLS, name)) {
       this.text(SYMBOLS[name]);
       return true;
     }
@@ -739,7 +741,7 @@ class RtfReader {
 
   private paraWord(name: string, param?: number): boolean {
     const para = this.sink.para;
-    if (this.group.markerOnly) return name !== 'par' && name in PARA_WORDS;
+    if (this.group.markerOnly) return name !== 'par' && PARA_WORDS.has(name);
     switch (name) {
       case 'pard':
         this.sink.para = defaultPara();
@@ -990,8 +992,10 @@ class RtfReader {
     if (!pict) return;
     const data = pict.binary ?? hexBytes(pict.hex.join(''));
     const image = pict.format ? readImage(data) : undefined;
-    if (!image) {
-      // EMF, WMF, DIB...: not drawn, but their place is shown.
+    // A few bytes can declare any size: an oversized picture is not drawn, so the browser
+    // in the viewer cannot be made to allocate gigabytes decoding it (its place is shown).
+    if (!image || image.width * image.height > MAX_PIXELS) {
+      // EMF, WMF, DIB and oversized pictures: not drawn, but their place is shown.
       this.text('[image]');
       return;
     }
@@ -1112,7 +1116,8 @@ class RtfReader {
   }
 
   private renderTable(rows: Row[]): string {
-    const columns = Math.max(...rows.map((row) => row.cells.length));
+    // reduce, not Math.max(...spread): a table with very many rows would overflow the stack.
+    const columns = rows.reduce((max, row) => Math.max(max, row.cells.length), 0);
     const widths = rows
       .find((row) => row.cells.length === columns)
       ?.cells.map((cell) => cell.width);

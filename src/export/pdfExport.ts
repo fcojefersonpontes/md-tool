@@ -44,13 +44,23 @@ export async function exportPdf(context: ExportContext): Promise<ExportWarning[]
   ]);
   signal.throwIfAborted();
 
-  // Vectors where possible; other bitmaps (GIF, WebP) become PNG.
+  // Vectors where possible; other bitmaps (GIF, WebP) become PNG. SVGs with <use> can
+  // expand without bound in svg-to-pdfkit, so they go through resvg (which caps its nodes).
   const images = new Map<string, PdfImage>();
   for (const [src, picture] of pictures) {
-    if (picture.kind === 'bitmap') {
-      const svg = exporter.bitmapSvg(picture.mime, picture.data, picture.width, picture.height);
-      const data = exporter.svgToPng(svg, { width: picture.width });
-      images.set(src, { kind: 'png', data, width: picture.width, height: picture.height });
+    const raster =
+      picture.kind === 'bitmap' || (picture.kind === 'svg' && /<use[\s/>]/i.test(picture.svg));
+    if (raster) {
+      const svg =
+        picture.kind === 'bitmap'
+          ? exporter.bitmapSvg(picture.mime, picture.data, picture.width, picture.height)
+          : picture.svg;
+      try {
+        const data = exporter.svgToPng(svg, { width: picture.width });
+        images.set(src, { kind: 'png', data, width: picture.width, height: picture.height });
+      } catch {
+        // Damaged, a <use> bomb, or too large: the alt text is used instead, with a warning.
+      }
     } else {
       images.set(src, picture);
     }

@@ -42,6 +42,8 @@ export const DEFAULT_FOOTER = '{page} / {pages}';
 
 export interface ExportConfig {
   outputDir: string;
+  /** The folder was chosen by the workspace's settings, not by the user's own. */
+  outputDirFromWorkspace: boolean;
   askLocation: boolean;
   page: PageOptions;
 }
@@ -49,8 +51,11 @@ export interface ExportConfig {
 export function getExportConfig(scope?: vscode.Uri): ExportConfig {
   const config = vscode.workspace.getConfiguration('mdTool.export', scope);
   const margin = parseMargin(config.get<string>('margin', '20mm'), DEFAULT_MARGIN);
+  const outputDir = config.inspect<string>('outputDir');
   return {
     outputDir: config.get<string>('outputDir', '${fileDirname}') || '${fileDirname}',
+    outputDirFromWorkspace:
+      (outputDir?.workspaceFolderValue ?? outputDir?.workspaceValue) !== undefined,
     askLocation: config.get<boolean>('askLocation', false),
     page: {
       pageSize: parsePageSize(config.get<string>('pageSize')) ?? 'A4',
