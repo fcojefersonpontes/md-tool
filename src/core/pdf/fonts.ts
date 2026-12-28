@@ -133,7 +133,8 @@ function layersOf(font: ColorFont, id: number): Layer[] {
     .map((layer) => ({
       path: font._getBaseGlyph(layer.gid)?.path.toSVG() ?? '',
       // 0xFFFF is the text color.
-      color: layer.paletteIndex === 0xffff ? undefined : font.CPAL!.colorRecords[layer.paletteIndex],
+      color:
+        layer.paletteIndex === 0xffff ? undefined : font.CPAL!.colorRecords[layer.paletteIndex],
     }));
 }
 
@@ -279,7 +280,12 @@ export class PdfFonts implements Measurer {
       if (!layers) this.layers.set(key, (layers = layersOf(font, glyph.id)));
       for (const layer of layers) {
         if (!layer.path) continue;
-        const { red, green, blue, alpha } = layer.color ?? { red: 0, green: 0, blue: 0, alpha: 255 };
+        const { red, green, blue, alpha } = layer.color ?? {
+          red: 0,
+          green: 0,
+          blue: 0,
+          alpha: 255,
+        };
         this.doc
           .save()
           .translate(
@@ -323,7 +329,8 @@ export class PdfFonts implements Measurer {
       let font: ColorFont | undefined;
       try {
         const opened = source && fontkit.openSync(source.file, source.postscriptName);
-        font = opened && 'hasGlyphForCodePoint' in opened ? (opened as unknown as ColorFont) : undefined;
+        font =
+          opened && 'hasGlyphForCodePoint' in opened ? (opened as unknown as ColorFont) : undefined;
       } catch {
         font = undefined;
       }

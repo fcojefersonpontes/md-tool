@@ -1,11 +1,6 @@
 /// <reference lib="dom" />
 // Runs in the temporary webview the exporters open to draw Mermaid diagrams.
-import {
-  EXPORT_MERMAID_CONFIG,
-  emojiPng,
-  type MermaidApi,
-  renderExportDiagram,
-} from './diagram';
+import { EXPORT_MERMAID_CONFIG, emojiPng, type MermaidApi, renderExportDiagram } from './diagram';
 import type { DiagramHostMessage, DiagramWebviewMessage } from './messages';
 
 declare function acquireVsCodeApi(): { postMessage(message: DiagramWebviewMessage): void };
