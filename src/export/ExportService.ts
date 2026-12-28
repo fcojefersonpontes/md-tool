@@ -161,12 +161,26 @@ export class ExportService {
   }
 }
 
-/** Resolves symlinks and junctions; returns the path unchanged when it does not exist. */
+/**
+ * Resolves symlinks and junctions. The target of an export usually does not exist yet, so
+ * the deepest existing ancestor is resolved and the rest re-appended: this keeps both sides
+ * of the "inside the workspace" check canonical (short 8.3 names on Windows, `/var`→`/private/var`
+ * on macOS), instead of comparing a canonical workspace path against a literal target path.
+ */
 function realPath(p: string): string {
-  try {
-    return fs.realpathSync.native(p);
-  } catch {
-    return p;
+  const resolved = path.resolve(p);
+  let dir = resolved;
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      const real = fs.realpathSync.native(dir);
+      return tail.length ? path.join(real, ...tail) : real;
+    } catch {
+      const parent = path.dirname(dir);
+      if (parent === dir) return resolved; // reached the root: nothing resolves
+      tail.unshift(path.basename(dir));
+      dir = parent;
+    }
   }
 }
 

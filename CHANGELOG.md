@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.10
+
+- Export: fixed a spurious "export outside the workspace?" prompt when the output folder chosen by
+  the workspace does not exist yet and its path goes through a symlink or a short (8.3) name, such
+  as a temporary folder on Windows or `/var` on macOS.
+
 ## 0.3.9
 
 - Security, preview: remote (`https:`) images are loaded only when the workspace is trusted, so

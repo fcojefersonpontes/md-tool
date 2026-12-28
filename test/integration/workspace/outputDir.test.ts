@@ -19,12 +19,19 @@ suite('Export folder chosen by the workspace', () => {
   });
 
   test('does not ask for a folder inside it', async () => {
-    await vscode.workspace
-      .getConfiguration('mdTool.export', folder())
-      .update('outputDir', 'out', vscode.ConfigurationTarget.Workspace);
-    const target = await exportDoc();
-    assert.strictEqual(target?.fsPath, path.join(folder().fsPath, 'out', 'doc.rtf'));
-    assert.ok(fs.existsSync(target.fsPath));
+    // The folder usually does not exist yet: the "inside" check must still hold, even where the
+    // path has a symlink or short-name component (e.g. a Windows temp dir) that only resolves
+    // on the parent that exists.
+    const config = vscode.workspace.getConfiguration('mdTool.export', folder());
+    fs.rmSync(path.join(folder().fsPath, 'out'), { recursive: true, force: true });
+    await config.update('outputDir', 'out', vscode.ConfigurationTarget.Workspace);
+    try {
+      const target = await exportDoc();
+      assert.strictEqual(target?.fsPath, path.join(folder().fsPath, 'out', 'doc.rtf'));
+      assert.ok(fs.existsSync(target.fsPath));
+    } finally {
+      await config.update('outputDir', undefined, vscode.ConfigurationTarget.Workspace);
+    }
   });
 
   test('a junction inside the workspace cannot redirect the export outside', async () => {
