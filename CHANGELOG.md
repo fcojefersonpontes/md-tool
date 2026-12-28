@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- RTF viewer: curly quotes, dashes, bullets and the euro sign written as Windows-1252 bytes show
+  correctly in VS Code versions that run on Node 20.
+
 ## 0.3.6
 
 - PDF and RTF: emoji in Mermaid diagrams show in color, as in the preview. Diagrams with emoji

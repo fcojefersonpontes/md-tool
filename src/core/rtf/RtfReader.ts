@@ -1195,7 +1195,18 @@ function hexBytes(hex: string): Uint8Array {
   return bytes;
 }
 
-const decoders = new Map<string, { decode(bytes: Uint8Array): string }>();
+/** Windows-1252 characters for 0x80–0x9F; the unassigned bytes stay control characters. */
+const CP1252_HIGH = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f' + '\x90‘’“”•–—˜™š›œ\x9džŸ';
+
+/** Node 20 (VS Code 1.90) decodes windows-1252 as Latin-1, losing curly quotes and bullets. */
+const cp1252 = {
+  decode: (bytes: Uint8Array): string =>
+    Array.from(bytes, (byte) =>
+      byte >= 0x80 && byte <= 0x9f ? CP1252_HIGH[byte - 0x80] : String.fromCharCode(byte),
+    ).join(''),
+};
+
+const decoders = new Map<string, { decode(bytes: Uint8Array): string }>([['windows-1252', cp1252]]);
 
 function decode(bytes: Uint8Array, encoding: string): string {
   if (encoding === SYMBOL_ENCODING) {
@@ -1206,7 +1217,7 @@ function decode(bytes: Uint8Array, encoding: string): string {
     try {
       decoder = new TextDecoder(encoding);
     } catch {
-      decoder = new TextDecoder('windows-1252');
+      decoder = cp1252;
     }
     decoders.set(encoding, decoder);
   }

@@ -45,6 +45,12 @@ describe('rtfToHtml', () => {
     expect(text(sjis)).toBe('日本');
   });
 
+  it('decodes the Windows-1252 punctuation that Latin-1 lacks', () => {
+    expect(
+      text(doc("\\pard \\'80 \\'93a\\'94 \\'91b\\'92 \\'95 \\'96 \\'97 \\'85 \\'9f\\par")),
+    ).toBe('€ “a” ‘b’ • – — … Ÿ');
+  });
+
   it('escapes text, so RTF content cannot inject markup', () => {
     const out = html(doc('\\pard <script>alert(1)</script> & "q"\\par'));
     expect(out).not.toContain('<script>');
