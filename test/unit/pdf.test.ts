@@ -106,7 +106,7 @@ describe('columnWidths', () => {
   });
 
   it('keeps narrow columns whole when a long word does not fit', () => {
-    // "Margens" (12) and "Valor" (10) stay whole; the long code (200) breaks.
+    // The short columns stay on one line; the long code (200) breaks.
     expect(
       columnWidths(
         [
@@ -116,7 +116,20 @@ describe('columnWidths', () => {
         ],
         100,
       ),
-    ).toEqual([12, 10, 78]);
+    ).toEqual([20, 15, 65]);
+  });
+
+  it('wraps short columns when keeping them on one line would break a word elsewhere', () => {
+    expect(
+      columnWidths(
+        [
+          { natural: 33, minimum: 10 },
+          { natural: 200, minimum: 40 },
+          { natural: 200, minimum: 200 },
+        ],
+        100,
+      ),
+    ).toEqual([10, 40, 50]);
   });
 });
 

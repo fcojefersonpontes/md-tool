@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tables: short cells also stay on one line when another column has a word too long to fit
+  (code, URLs), which was common with the wider fonts of Linux.
 - RTF viewer: curly quotes, dashes, bullets and the euro sign written as Windows-1252 bytes show
   correctly in VS Code versions that run on Node 20.
 

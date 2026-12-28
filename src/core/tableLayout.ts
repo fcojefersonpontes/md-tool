@@ -12,6 +12,7 @@ export interface ColumnSize {
  *   much more they want;
  * - when even the minimums do not fit, narrow columns keep their words whole and the
  *   space left is split evenly among the wide ones, whose long words (code, URLs) break.
+ *   Short columns still keep their text on one line, unless that breaks a word elsewhere.
  */
 export function columnWidths(sizes: ColumnSize[], available: number): number[] {
   const natural = sizes.reduce((sum, size) => sum + size.natural, 0);
@@ -37,23 +38,33 @@ export function columnWidths(sizes: ColumnSize[], available: number): number[] {
     );
   }
 
+  const fill = ({ widths, left, open }: Settled) =>
+    widths.map((width) => width ?? Math.max(0, left) / open);
   const narrow = settle(sizes, available, 'minimum');
-  return narrow.widths.map((width) => width ?? Math.max(0, narrow.left) / narrow.open);
+  const short = settle(sizes, available, 'natural');
+  const both = settle(sizes, available, 'minimum', short);
+  return fill(both.open <= narrow.open ? both : narrow);
+}
+
+interface Settled {
+  widths: (number | undefined)[];
+  left: number;
+  open: number;
 }
 
 /**
  * Repeatedly gives each column whose `key` width fits in an even share of the space
  * left exactly that width. Returns the settled widths (`undefined` for the others), the
- * space left and how many columns are still open.
+ * space left and how many columns are still open. `from` continues an earlier result.
  */
 function settle(
   sizes: ColumnSize[],
   available: number,
   key: keyof ColumnSize,
-): { widths: (number | undefined)[]; left: number; open: number } {
-  const widths: (number | undefined)[] = sizes.map(() => undefined);
-  let left = available;
-  let open = sizes.length;
+  from: Settled = { widths: sizes.map(() => undefined), left: available, open: sizes.length },
+): Settled {
+  const widths = [...from.widths];
+  let { left, open } = from;
   for (let changed = true; changed && open;) {
     changed = false;
     const share = left / open;
