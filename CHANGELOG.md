@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.7
 
 - Tables: short cells also stay on one line when another column has a word too long to fit
   (code, URLs), which was common with the wider fonts of Linux.
